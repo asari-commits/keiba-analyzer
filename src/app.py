@@ -353,9 +353,18 @@ if 'pred_df' in st.session_state and not st.session_state.get('_stale_parquet'):
 # ── 管理者/閲覧モード判定 ───────────────────────────────────────────────
 # URL に ?admin=<ADMIN_KEY> を付けると管理者モード（全機能）。付けなければ閲覧モード
 # （回収率トラッキング・次走狙いタブを非表示）。管理者だけがパラメータ付きURLを使う運用。
-# ※コードは公開リポジトリにあるため厳密なアクセス制御ではなく「表示の仕切り」。
-#   厳密に限定したい場合は Streamlit ダッシュボードの限定公開かパスワード方式を使うこと。
-ADMIN_KEY = "asari-admin"
+# キーはコードに書かず、Streamlit の secrets（ADMIN_KEY）から読む。
+#   Cloud: アプリの Settings → Secrets に  ADMIN_KEY = "..."  を書く
+#   ローカル: .streamlit/secrets.toml（.gitignore 済み）に同じ1行を書く
+# 未設定なら管理者モードには入れない（閲覧モードのみ）。
+def _load_admin_key() -> str:
+    try:
+        return str(st.secrets.get("ADMIN_KEY", "") or "")
+    except Exception:
+        return ""
+
+
+ADMIN_KEY = _load_admin_key()
 try:
     _admin_param = st.query_params.get("admin", "")
 except Exception:
@@ -364,7 +373,7 @@ except Exception:
         _admin_param = _qp[0] if isinstance(_qp, list) else _qp
     except Exception:
         _admin_param = ""
-_is_admin = (_admin_param == ADMIN_KEY)
+_is_admin = bool(ADMIN_KEY) and (_admin_param == ADMIN_KEY)
 
 # ── ナビゲーション: 上部タブ → 左サイドバーメニュー（項目・順序・中身は従来と同一）──
 # 見た目のみの変更。各ページの操作・ロジックは一切変更していない。
