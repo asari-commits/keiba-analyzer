@@ -141,7 +141,20 @@ for year in range(START, 2027):
         except Exception as e:
             print(f"  {ven}{kai}回({yy}) パースNG {type(e).__name__}: {e}")
 
-B = pd.DataFrame(all_rows).drop_duplicates(['場', '日付']).sort_values(['日付', '場'])
+B = pd.DataFrame(all_rows).drop_duplicates(['場', '日付'])
+
+# 既存ぶんは残す。開始年を指定するとその年のPDFしか読まないので、
+# 単純に書き換えると過去年とPDF未公開ぶん（公式ページから手で拾った行）が消える。
+if os.path.exists(OUT):
+    old = pd.read_parquet(OUT)
+    key = set(zip(B['場'], B['日付'].astype(str)))
+    keep = old[~old.apply(lambda r: (r['場'], str(r['日付'])) in key, axis=1)]
+    merged = pd.concat([keep, B[old.columns]], ignore_index=True)
+    if len(merged) < len(old):
+        raise SystemExit(f"行が減る（{len(old):,} → {len(merged):,}）ので書き込みを中止した")
+    print(f"既存 {len(old):,}行 に {len(B):,}行 を反映 → {len(merged):,}行")
+    B = merged
+B = B.sort_values(['日付', '場']).reset_index(drop=True)
 B.to_parquet(OUT, index=False)
 print(f"\n保存 {OUT}  {len(B):,}行")
 print(f"期間 {B['日付'].min()} 〜 {B['日付'].max()}")

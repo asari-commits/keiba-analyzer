@@ -124,7 +124,7 @@ def main():
         print(f" 【{v}{sd}】 " + "  ".join(f"{i} {int(r['w'])}勝 {r['f']/r['n']*100:.0f}%({bb[i]:.0f})" for i, r in s.iterrows())
               + f"  ／ 4角先頭 {int(ng['w'].sum())}勝{int(ng['f'].sum())}複/{len(ng)}（例年 複{b[b['逃げ']]['f'].mean()*100:.0f}%）")
         W = g[g['w'] == 1]
-        print(f"   勝ち馬の4角位置 {W['rel4'].round(2).tolist()}  上がり順 {W['上順'].astype(int).tolist()}  人気 {W['人気'].astype(int).tolist()}")
+        print(f"   勝ち馬の4角位置 {W['rel4'].round(2).tolist()}  上がり順 {W['上順'].fillna(-1).astype(int).tolist()}  人気 {W['人気'].fillna(-1).astype(int).tolist()}")
 
     # 3. 騎手
     print("\n" + "=" * 100 + "\n3. 騎手（3騎乗以上。複勝の超過＝実際の複勝率−人気から期待される複勝率）")
