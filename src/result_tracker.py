@@ -504,7 +504,8 @@ def _load_master_results() -> pd.DataFrame:
     if _master_cache.get('mtime') == mt:
         return _master_cache['df']
     m = pd.read_parquet(MASTER_PARQUET,
-                        columns=['日付', '開催', 'Ｒ', '馬名', '着順_num', '単勝配当', '複勝配当', '人気'])
+                        columns=['日付', '開催', 'Ｒ', '馬番', '馬名', '着順_num', '単勝配当', '複勝配当', '人気'])
+    m['_uma'] = pd.to_numeric(m['馬番'], errors='coerce')
     m['_d'] = m['日付'].astype(str)
     m['_ab'] = m['開催'].astype(str).str.replace(r'[0-9A-C]', '', regex=True)
     m['_r'] = pd.to_numeric(m['Ｒ'], errors='coerce')
@@ -593,9 +594,11 @@ def calc_honmei_roi(pred_log: pd.DataFrame) -> dict:
     return {'summary': summary, 'detail': detail, 'stats': stats}
 
 
-def calc_blend_roi(pred_log: pd.DataFrame) -> dict:
-    """人気補正◎（モデルスコア＋人気）の成績を、記録したスコアと master の確定人気から求める。
-    アプリでオッズ取得後に表示される印に相当する（確定人気≒発走前のオッズ順）。
+def calc_blend_roi(pred_log: pd.DataFrame, pops_map: dict | None = None) -> dict:
+    """人気補正◎（モデルスコア＋人気）の成績を、記録したスコアと人気から求める。
+    pops_map 無し: master の確定人気で補正（取得しなかったレースも含めた目安。やや甘め）。
+    pops_map あり: アプリでオッズを取得したときの人気（odds_log.latest_pops）で補正し、
+                   取得したレースだけを集計＝実際に画面に出ていた印の成績。
     戻り値: {'n': R数, 'win','plc','tan','fuku': 率/回収率(%), 'model_*': 同じレースのモデル◎}"""
     from pred_utils import blended_score
     m = _load_master_results()
@@ -624,7 +627,14 @@ def calc_blend_roi(pred_log: pd.DataFrame) -> dict:
         sub = sub[sub['s'].notna()]
         if len(sub) < 3:
             continue
-        b = blended_score(sub['s'], sub['人気'])
+        if pops_map is not None:
+            hit = pops_map.get((d8, normalize_venue(r.get('venue', '')), int(rn)))
+            if hit is None:
+                continue
+            pop = sub['_uma'].map(hit[1])
+        else:
+            pop = sub['人気']
+        b = blended_score(sub['s'], pop)
         if b is None:
             continue
         chk = pd.to_numeric(sub['着順_num'], errors='coerce')

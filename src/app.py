@@ -2448,17 +2448,38 @@ def _render_tracking_tab():
     try:
         _bl = _rt.calc_blend_roi(_pf)
         if _bl.get('n', 0) > 0:
+            def _blrow(name, d, pre=''):
+                return {'印': name, 'R数': d['n'],
+                        '勝率%': round(d[pre + 'win'], 1), '複勝率%': round(d[pre + 'plc'], 1),
+                        '単回収%': round(d[pre + 'tan'], 1), '複回収%': round(d[pre + 'fuku'], 1)}
             st.markdown("#### 🔀 人気補正◎（オッズ取得後の印）との比較")
+            st.markdown("**全レース（確定人気で補正した目安）**")
             st.dataframe(pd.DataFrame([
-                {'印': 'モデル単独◎（固定表示の印）', 'R数': _bl['n'],
-                 '勝率%': round(_bl['model_win'], 1), '複勝率%': round(_bl['model_plc'], 1),
-                 '単回収%': round(_bl['model_tan'], 1), '複回収%': round(_bl['model_fuku'], 1)},
-                {'印': '人気補正◎（オッズ取得後の印）', 'R数': _bl['n'],
-                 '勝率%': round(_bl['win'], 1), '複勝率%': round(_bl['plc'], 1),
-                 '単回収%': round(_bl['tan'], 1), '複回収%': round(_bl['fuku'], 1)},
+                _blrow('モデル単独◎（固定表示の印）', _bl, 'model_'),
+                _blrow('人気補正◎（確定人気で補正）', _bl),
             ]), hide_index=True, use_container_width=True)
-            st.caption("人気補正◎は、記録したモデルのスコアに確定人気を加味して求めた本命"
-                       "（アプリでオッズを取得すると、この方式で印が付きます）。")
+            st.caption("記録したモデルのスコアに、レース確定時の人気を加味して求めた本命です。"
+                       "実際にオッズを取得した時点の人気とは少しずれるため、やや甘めの目安です。")
+            # 実際に画面に出ていた印（オッズ取得時の人気。odds_log タブに記録）
+            import odds_log as _ol
+            _olog = _ol.read_log()
+            _pm = _ol.latest_pops(_olog)
+            _bs = _rt.calc_blend_roi(_pf, pops_map=_pm) if _pm else {'n': 0}
+            st.markdown("**オッズを取得したレースのみ（実際に画面に出ていた印）**")
+            if _bs.get('n', 0) > 0:
+                st.dataframe(pd.DataFrame([
+                    _blrow('モデル単独◎（固定表示の印）', _bs, 'model_'),
+                    _blrow('人気補正◎（取得時の人気＝実際の印）', _bs),
+                ]), hide_index=True, use_container_width=True)
+                st.caption("アプリでオッズを取得したときの人気（レース当日までの最後の取得）で"
+                           "求め直した印です。オッズを取得したレースだけを集計しています。")
+            elif not _ol.enabled():
+                st.caption("Googleスプレッドシート未接続のため、オッズ取得時の記録はありません。")
+            elif _ol.last_error():
+                st.caption(f"（オッズ取得記録の読み込みに失敗: {_ol.last_error()}）")
+            else:
+                st.caption(f"まだ集計できるレースがありません（記録 {len(_olog)} 件）。"
+                           "オッズを取得したレースの結果を取り込むと、ここに成績が出ます。")
     except Exception as _ble:
         st.caption(f"（人気補正の集計に失敗: {_ble}）")
 

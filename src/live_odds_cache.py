@@ -64,6 +64,12 @@ def save_races(date8, venue: str, races: dict, ts: str) -> None:
         parts.append(p[_COLS])
     if not parts:
         return
+    # 回収率トラッキング用に、取得時の人気をシート（odds_log タブ）にも残す（別スレッド）
+    try:
+        import odds_log
+        odds_log.append_async(d8, venue, races)
+    except Exception:
+        pass
     new = pd.concat(parts, ignore_index=True)
     keys = set(zip(new['date8'], new['venue'], new['r']))
     with _lock:
