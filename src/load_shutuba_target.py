@@ -236,10 +236,15 @@ def load_maesou_target(file_bytes: bytes = None, filename: str = None,
     """
     import io, re as _re
 
-    if file_bytes is not None:
-        df = pd.read_csv(io.BytesIO(file_bytes), encoding='cp932', dtype=str, low_memory=False)
-    else:
-        df = pd.read_csv(filepath, encoding='cp932', dtype=str, low_memory=False)
+    def _read(**kw):
+        src = io.BytesIO(file_bytes) if file_bytes is not None else filepath
+        return pd.read_csv(src, encoding='cp932', dtype=str, low_memory=False, **kw)
+
+    df = _read()
+    # 見出し行なしで書き出されたCSV: 1頭目のデータ（'中1' 等）が列名として消費されて
+    # しまうので、見出しなしとして読み直す（列は固定位置で取得する）。
+    if _re.fullmatch(r'[札函福新東中名京阪小]\s*\d{1,2}', str(df.columns[0]).strip()):
+        df = _read(header=None)
     df = df.fillna('')
 
     # ファイル名から当該開催日(YYYYMMDD)を推定（複数日を同時マージした際の
