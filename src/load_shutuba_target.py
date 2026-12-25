@@ -94,6 +94,11 @@ def load_shutuba_target(filepath: str | Path | None = None,
         if date_str is None:
             date_str = _infer_date(filepath)
         df = pd.read_csv(filepath, encoding='cp932', low_memory=False, dtype=str)
+    # 見出し行なしで書き出されたCSV: 1頭目のデータ（'中山' 等）が列名として消費されて
+    # しまうので、見出しなしとして読み直す（列は下の固定位置で取得する）。
+    if str(df.columns[0]).strip() in VENUE_ABBR:
+        src = io.BytesIO(file_bytes) if file_bytes is not None else filepath
+        df = pd.read_csv(src, encoding='cp932', low_memory=False, dtype=str, header=None)
     df = df.fillna('')
 
     # ── 列位置で確実にアクセス（列名の文字化けを回避）────────────────
